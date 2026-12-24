@@ -7,7 +7,7 @@ No `unsafe`, no FFI, `caps: []`. The only dependency is Blood's own `proto`. Nee
 ## Install
 
 ```sh
-blood pkg add github:tedin7/blood-sentencepiece@v0.1.0
+blood pkg add github:tedin7/blood-sentencepiece@v0.1.1 --name sentencepiece
 ```
 
 ## Use
