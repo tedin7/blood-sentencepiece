@@ -1,0 +1,308 @@
+/// SentencePiece Unigram tokenizer for the XLM-RoBERTa family (multilingual E5, BGE-M3, XLM-R).
+/// Reads `sentencepiece.bpe.model` and gives the token ids that Hugging Face `tokenizers` gives for the same text.
+namespace sentencepiece
+
+@derive(std.Show, std.Eq)
+pub enum Error {
+    /// The bytes are not a SentencePiece model.
+    Malformed { message: str }
+    /// A valid model of a kind this package does not implement.
+    Unsupported { message: str }
+}
+
+pub const BOS: u32 = 0u32
+pub const PAD: u32 = 1u32
+pub const EOS: u32 = 2u32
+pub const UNK: u32 = 3u32
+
+/// U+2581, the visible space of SentencePiece.
+priv const SPACE: str = "\u{2581}"
+priv const NONE: u32 = 4_294_967_295u32
+
+pub struct Tokenizer {
+    /// Every piece, end to end. Piece `i` is `text[starts[i]..starts[i + 1]]`; its token id is `i + 1`.
+    priv text: Vec<u8> = [],
+    priv starts: Vec<u32> = [],
+    priv scores: Vec<f32> = [],
+    /// Open-addressing table from piece bytes to piece index.
+    priv table: Vec<u32> = [],
+    priv longest: u64 = 0u64,
+    priv unk_score: f64 = 0.0,
+    priv map: CharMap = CharMap {},
+}
+
+/// Reads a serialized `ModelProto`. Only Unigram models with the usual `<unk>`, `<s>`, `</s>` head are accepted.
+pub fn Tokenizer.xlm_roberta(model: [u8]) -> Tokenizer fails { Error } {
+    let t = Tokenizer {}
+    let lowest: f32 = 0.0f32
+    try {
+        let r = proto.Reader.new(model, proto.Options { max_message_bytes: model.len() })?
+        while r.next(model)? is .Some(f) {
+            let field = f.number()
+            if field == 1u32 {
+                let body = r.bytes_view(model, f)?
+                let p = proto.Reader.new(body, proto.Options {})?
+                let score: f32 = 0.0f32
+                let kind: i32 = 1i32
+                t.starts.push(t.text.len().to_u32())
+                while p.next(body)? is .Some(pf) {
+                    let n = pf.number()
+                    if n == 1u32 {
+                        for b in p.bytes_view(body, pf)? { t.text.push(b) }
+                    } else if n == 2u32 {
+                        score = p.float(body, pf)?
+                    } else if n == 3u32 {
+                        kind = p.enum_i32(body, pf)?
+                    }
+                }
+                if kind == 4i32 || kind == 6i32 {
+                    fail Error.Unsupported { message: "user-defined and byte pieces are not supported" }
+                }
+                if score != score { fail Error.Malformed { message: "a piece has a NaN score" } }
+                if score < lowest { lowest = score }
+                t.scores.push(score)
+            } else if field == 2u32 {
+                let body = r.bytes_view(model, f)?
+                let p = proto.Reader.new(body, proto.Options {})?
+                while p.next(body)? is .Some(pf) {
+                    if pf.number() == 3u32 && p.enum_i32(body, pf)? != 1i32 {
+                        fail Error.Unsupported { message: "only Unigram models are supported" }
+                    }
+                }
+            } else if field == 3u32 {
+                let body = r.bytes_view(model, f)?
+                let p = proto.Reader.new(body, proto.Options {})?
+                while p.next(body)? is .Some(pf) {
+                    if pf.number() == 2u32 { t.map = parse_charmap(p.bytes_view(body, pf)?)? }
+                }
+            }
+        }
+    } catch {
+        proto.Error { .. } => fail Error.Malformed { message: "not a SentencePiece ModelProto" },
+        Error.Malformed { message } => fail Error.Malformed { message },
+        Error.Unsupported { message } => fail Error.Unsupported { message },
+    }
+    t.starts.push(t.text.len().to_u32())
+    if t.scores.len() < 4u64 || !same(t.piece_bytes(0u64), "<unk>") || !same(t.piece_bytes(1u64), "<s>")
+        || !same(t.piece_bytes(2u64), "</s>")
+    {
+        fail Error.Unsupported { message: "expected the pieces <unk>, <s> and </s> first" }
+    }
+    t.unk_score = lowest.to_f64() - 10.0
+    t.index_pieces()
+    move t
+}
+
+priv fn same(a: [u8], b: [u8]) -> bool { a == b }
+
+priv fn Tokenizer.piece_bytes(t: Tokenizer, i: u64) -> [u8] {
+    t.text[t.starts[i].to_u64()..t.starts[i + 1u64].to_u64()]
+}
+
+/// Ids run from 0 to `vocab_size - 1`; the last one is `<mask>`.
+pub fn Tokenizer.vocab_size(t: Tokenizer) -> u64 { t.scores.len() + 2u64 }
+
+pub fn Tokenizer.mask_id(t: Tokenizer) -> u32 { t.scores.len().to_u32() + 1u32 }
+
+/// The text of a token, with U+2581 for a space.
+pub fn Tokenizer.piece(t: Tokenizer, id: u32) -> Option<str> {
+    if id == BOS { return .Some("<s>") }
+    if id == PAD { return .Some("<pad>") }
+    if id == EOS { return .Some("</s>") }
+    if id == UNK { return .Some("<unk>") }
+    if id == t.mask_id() { return .Some("<mask>") }
+    if id.to_u64() > t.scores.len() { return .None }
+    match (try std.text.from_utf8_slice(t.piece_bytes(id.to_u64() - 1u64))) {
+        .Ok(s) => .Some(s),
+        .Err(_) => .None,
+    }
+}
+
+@overflow(wrap)
+priv fn hash_step(h: u64, b: u8) -> u64 { (h ^ b.to_u64()) * 1_099_511_628_211u64 }
+
+@overflow(wrap)
+priv fn hash_slot(h: u64, size: u64) -> u64 { ((h ^ (h >> 29u32)) * 11_400_714_819_323_198_485u64) >> 32u32 & (size - 1u64) }
+
+priv const HASH_START: u64 = 14_695_981_039_346_656_037u64
+
+priv fn Tokenizer.index_pieces(mut t: Tokenizer) {
+    let size: u64 = 16u64
+    while size < t.scores.len() * 2u64 { size *= 2u64 }
+    t.table = Vec.filled(size, NONE)
+    // Pieces 0, 1 and 2 are control symbols: they never match ordinary text.
+    for i in 3u64..t.scores.len() {
+        let h = HASH_START
+        let len: u64 = 0u64
+        for b in t.piece_bytes(i) {
+            h = hash_step(h, b)
+            len += 1u64
+        }
+        if len > t.longest { t.longest = len }
+        let slot = hash_slot(h, size)
+        while t.table[slot] != NONE { slot = (slot + 1u64) & (size - 1u64) }
+        t.table[slot] = i.to_u32()
+    }
+}
+
+priv fn Tokenizer.find(t: Tokenizer, h: u64, bytes: [u8]) -> u32 {
+    let size = t.table.len()
+    let slot = hash_slot(h, size)
+    while t.table[slot] != NONE {
+        let i = t.table[slot]
+        if t.piece_bytes(i.to_u64()) == bytes { return i }
+        slot = (slot + 1u64) & (size - 1u64)
+    }
+    NONE
+}
+
+/// Token ids of `text`, without `<s>` and `</s>`. The names of the special tokens inside the text
+/// (`<s>`, `<pad>`, `</s>`, `<unk>`, `<mask>`) become those tokens, as in Hugging Face `tokenizers`.
+pub fn Tokenizer.encode(t: Tokenizer, text: str) -> Vec<u32> {
+    let out: Vec<u32> = []
+    let bytes: [u8] = text
+    let from: u64 = 0u64
+    let at: u64 = 0u64
+    while at < bytes.len() {
+        if bytes[at] == 60u8 && t.special_at(bytes, at) is .Some((id, len)) {
+            t.encode_plain(bytes[from..at], mut out)
+            out.push(id)
+            at += len
+            from = at
+        } else {
+            at += 1u64
+        }
+    }
+    t.encode_plain(bytes[from..bytes.len()], mut out)
+    out
+}
+
+/// `<s> text </s>`, cut on the right to at most `max_len` ids in all.
+pub fn Tokenizer.encode_single(t: Tokenizer, text: str, max_len: u64) -> Vec<u32> requires max_len >= 2u64 {
+    let ids = t.encode(text)
+    let out: Vec<u32> = Vec.with_capacity(ids.len() + 2u64)
+    out.push(BOS)
+    for id in ids {
+        if out.len() + 1u64 == max_len { break }
+        out.push(id)
+    }
+    out.push(EOS)
+    out
+}
+
+priv fn Tokenizer.special_at(t: Tokenizer, bytes: [u8], at: u64) -> Option<(u32, u64)> {
+    let rest = bytes[at..bytes.len()]
+    if starts_with(rest, "<s>") { return .Some((BOS, 3u64)) }
+    if starts_with(rest, "</s>") { return .Some((EOS, 4u64)) }
+    if starts_with(rest, "<pad>") { return .Some((PAD, 5u64)) }
+    if starts_with(rest, "<unk>") { return .Some((UNK, 5u64)) }
+    if starts_with(rest, "<mask>") { return .Some((t.mask_id(), 6u64)) }
+    .None
+}
+
+priv fn starts_with(bytes: [u8], prefix: [u8]) -> bool {
+    bytes.len() >= prefix.len() && bytes[0u64..prefix.len()] == prefix
+}
+
+priv fn push_space(mut out: Vec<u8>) {
+    out.push(0xe2u8)
+    out.push(0x96u8)
+    out.push(0x81u8)
+}
+
+/// Normalizes, marks the spaces and encodes one word at a time.
+priv fn Tokenizer.encode_plain(t: Tokenizer, raw: [u8], mut out: Vec<u32>) {
+    if raw.is_empty() { return }
+    let clean = clean_text(t.map, raw)
+    let marked: Vec<u8> = Vec.with_capacity(clean.len() + 16u64)
+    if !clean.is_empty() && clean[0] != 32u8 && !starts_with(clean.view_of(), SPACE) {
+        push_space(mut marked)
+    }
+    let spaced = false
+    for b in clean {
+        if b != 32u8 {
+            marked.push(b)
+        } else if !spaced {
+            push_space(mut marked)
+        }
+        spaced = b == 32u8
+    }
+    let work = Lattice {}
+    let from: u64 = 0u64
+    while from < marked.len() {
+        let to = from + 1u64
+        while to < marked.len() && !starts_with(marked[to..marked.len()], SPACE) { to += 1u64 }
+        t.encode_word(marked[from..to], mut work, mut out)
+        from = to
+    }
+}
+
+/// Best segmentation ending at each byte offset of a word.
+priv struct Lattice {
+    score: Vec<f64> = [],
+    from: Vec<u32> = [],
+    piece: Vec<u32> = [],
+    path: Vec<u32> = [],
+}
+
+priv fn char_len(first: u8) -> u64 {
+    if first < 0x80u8 { 1u64 } else if first < 0xe0u8 { 2u64 } else if first < 0xf0u8 { 3u64 } else { 4u64 }
+}
+
+priv fn Tokenizer.encode_word(t: Tokenizer, word: [u8], mut w: Lattice, mut out: Vec<u32>) {
+    let n = word.len()
+    w.score.clear()
+    w.from.clear()
+    w.piece.clear()
+    for _ in 0u64..(n + 1u64) {
+        w.score.push(0.0)
+        w.from.push(NONE)
+        w.piece.push(NONE)
+    }
+    let start: u64 = 0u64
+    while start < n {
+        let here = w.score[start]
+        let one = start + char_len(word[start])
+        let next = if one > n { n } else { one }
+        let single = false
+        let h = HASH_START
+        let end = start
+        let limit = if n - start > t.longest { start + t.longest } else { n }
+        while end < limit {
+            h = hash_step(h, word[end])
+            end += 1u64
+            if end < n && (word[end] & 0xc0u8) == 0x80u8 { continue }
+            let i = t.find(h, word[start..end])
+            if i == NONE { continue }
+            let score = here + t.scores[i.to_u64()].to_f64()
+            if w.from[end] == NONE || score > w.score[end] {
+                w.score[end] = score
+                w.from[end] = start.to_u32()
+                w.piece[end] = i
+            }
+            if end == next { single = true }
+        }
+        if !single {
+            let score = here + t.unk_score
+            if w.from[next] == NONE || score > w.score[next] {
+                w.score[next] = score
+                w.from[next] = start.to_u32()
+                w.piece[next] = NONE
+            }
+        }
+        start = next
+    }
+    w.path.clear()
+    let at = n
+    while at > 0u64 {
+        let id = if w.piece[at] == NONE { UNK } else { w.piece[at] + 1u32 }
+        // Neighbouring unknown characters are one token.
+        if !(id == UNK && !w.path.is_empty() && w.path[w.path.len() - 1u64] == UNK) { w.path.push(id) }
+        at = w.from[at].to_u64()
+    }
+    let k = w.path.len()
+    while k > 0u64 {
+        k -= 1u64
+        out.push(w.path[k])
+    }
+}

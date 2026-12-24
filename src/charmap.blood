@@ -1,0 +1,81 @@
+/// The `precompiled_charsmap` of a SentencePiece normalizer: a double-array trie of replacements.
+namespace sentencepiece
+
+priv struct CharMap {
+    units: Vec<u32> = [],
+    /// NUL-terminated replacements, addressed by the values of the trie.
+    text: Vec<u8> = [],
+}
+
+priv fn parse_charmap(bytes: [u8]) -> CharMap fails { Error } {
+    if bytes.is_empty() { return CharMap {} }
+    if bytes.len() < 4u64 { fail Error.Malformed { message: "the character map is cut short" } }
+    let size = le_u32(bytes, 0u64).to_u64()
+    if size == 0u64 || size % 4u64 != 0u64 || size > bytes.len() - 4u64 {
+        fail Error.Malformed { message: "the character map has a wrong trie size" }
+    }
+    let units: Vec<u32> = Vec.with_capacity(size / 4u64)
+    for i in 0u64..(size / 4u64) { units.push(le_u32(bytes, 4u64 + i * 4u64)) }
+    let text: Vec<u8> = Vec.with_capacity(bytes.len() - 4u64 - size)
+    for b in bytes[(4u64 + size)..bytes.len()] { text.push(b) }
+    CharMap { units: move units, text: move text }
+}
+
+priv fn le_u32(b: [u8], at: u64) -> u32 {
+    b[at].to_u32() | b[at + 1u64].to_u32() << 8u32 | b[at + 2u64].to_u32() << 16u32 | b[at + 3u64].to_u32() << 24u32
+}
+
+priv fn unit_offset(u: u32) -> u64 { ((u >> 10u32) << ((u & 512u32) >> 6u32)).to_u64() }
+
+/// Where the replacement of the shortest known prefix of `key` starts. Shortest, not longest: that is what
+/// `tokenizers` takes, and the models were trained on its output.
+priv fn find_replacement(m: CharMap, key: [u8]) -> Option<u64> {
+    if m.units.is_empty() { return .None }
+    let node = unit_offset(m.units[0])
+    for b in key {
+        if b == 0u8 { return .None }
+        node ^= b.to_u64()
+        if node >= m.units.len() { return .None }
+        let u = m.units[node]
+        if (u & 0x8000_00ffu32) != b.to_u32() { return .None }
+        node ^= unit_offset(u)
+        if (u >> 8u32 & 1u32) == 1u32 {
+            if node >= m.units.len() { return .None }
+            return .Some((m.units[node] & 0x7fff_ffffu32).to_u64())
+        }
+    }
+    .None
+}
+
+priv fn push_replacement(m: CharMap, from: u64, mut out: Vec<u8>) {
+    let at = from
+    while at < m.text.len() && m.text[at] != 0u8 {
+        out.push(m.text[at])
+        at += 1u64
+    }
+}
+
+/// Replaces whole grapheme clusters shorter than six bytes first, then single characters.
+priv fn clean_text(m: CharMap, raw: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = Vec.with_capacity(raw.len() + 16u64)
+    let at: u64 = 0u64
+    while at < raw.len() {
+        let end = std.text.next_grapheme_bytes(raw, at)
+        let whole: Option<u64> = if end - at < 6u64 { find_replacement(m, raw[at..end]) } else { .None }
+        if whole is .Some(from) {
+            push_replacement(m, from, mut out)
+        } else {
+            let c = at
+            while c < end {
+                let stop = if c + char_len(raw[c]) > end { end } else { c + char_len(raw[c]) }
+                match find_replacement(m, raw[c..stop]) {
+                    .Some(from) => push_replacement(m, from, mut out),
+                    .None => for b in raw[c..stop] { out.push(b) },
+                }
+                c = stop
+            }
+        }
+        at = end
+    }
+    out
+}

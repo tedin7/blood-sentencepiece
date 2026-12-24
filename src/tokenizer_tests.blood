@@ -1,0 +1,104 @@
+namespace sentencepiece
+
+priv fn field(mut out: Vec<u8>, number: u8, body: [u8]) {
+    out.push(number * 8u8 + 2u8)
+    let n = body.len()
+    while n >= 128u64 {
+        out.push((n % 128u64).to_u8() + 128u8)
+        n /= 128u64
+    }
+    out.push(n.to_u8())
+    for b in body { out.push(b) }
+}
+
+priv fn piece(mut model: Vec<u8>, text: str, score: f32, kind: u8) {
+    let p: Vec<u8> = []
+    field(mut p, 1u8, text)
+    p.push(0x15u8)
+    let bits = std.f32.to_bits(score)
+    for s in [0u32, 8u32, 16u32, 24u32] { p.push((bits >> s & 255u32).to_u8()) }
+    p.push(0x18u8)
+    p.push(kind)
+    field(mut model, 1u8, p.view_of())
+}
+
+/// Ids: `▁` 4, `a` 5, `b` 6, `▁ab` 7, `ab` 8, `▁a` 9, `è` 10; `<mask>` is 11.
+priv fn small() -> Vec<u8> {
+    let m: Vec<u8> = []
+    piece(mut m, "<unk>", 0.0f32, 2u8)
+    piece(mut m, "<s>", 0.0f32, 3u8)
+    piece(mut m, "</s>", 0.0f32, 3u8)
+    piece(mut m, "\u{2581}", -2.0f32, 1u8)
+    piece(mut m, "a", -3.0f32, 1u8)
+    piece(mut m, "b", -3.0f32, 1u8)
+    piece(mut m, "\u{2581}ab", -4.0f32, 1u8)
+    piece(mut m, "ab", -5.0f32, 1u8)
+    piece(mut m, "\u{2581}a", -4.5f32, 1u8)
+    piece(mut m, "è", -3.0f32, 1u8)
+    m
+}
+
+test "the best path wins, spaces collapse and unknown runs are one token" {
+    let t = Tokenizer.xlm_roberta(small().view_of())?
+    assert t.vocab_size() == 12u64
+    assert t.encode("ab") == [7u32]
+    assert t.encode("  ab   ab ") == [7u32, 7u32, 4u32]
+    assert t.encode("abab") == [7u32, 8u32]
+    assert t.encode("aè") == [9u32, 10u32]
+    assert t.encode("xyz a") == [4u32, UNK, 9u32]
+    assert t.encode("") == []
+}
+
+test "special names in the text become special tokens" {
+    let t = Tokenizer.xlm_roberta(small().view_of())?
+    assert t.encode("a<s>a") == [9u32, BOS, 9u32]
+    assert t.encode("<mask><pad></s><unk>") == [t.mask_id(), PAD, EOS, UNK]
+    assert t.encode("<mask") == [4u32, UNK, 5u32, UNK]
+}
+
+test "encode_single frames and cuts" {
+    let t = Tokenizer.xlm_roberta(small().view_of())?
+    assert t.encode_single("ab ab ab", 4u64) == [BOS, 7u32, 7u32, EOS]
+    assert t.encode_single("ab", 2u64) == [BOS, EOS]
+    assert t.encode_single("ab", 9u64) == [BOS, 7u32, EOS]
+}
+
+test "pieces have a name" {
+    let t = Tokenizer.xlm_roberta(small().view_of())?
+    assert t.piece(7u32) == .Some("\u{2581}ab")
+    assert t.piece(UNK) == .Some("<unk>")
+    assert t.piece(11u32) == .Some("<mask>")
+    assert t.piece(12u32) == .None
+}
+
+test "the character map takes the shortest prefix of a cluster" {
+    // A two-node trie: `A` becomes `a`. Units: root, then the unit at offset ^ 'A', then its value.
+    let units: Vec<u32> = Vec.filled(256u64, 0u32)
+    units[0] = 1u32 << 10u32
+    units[1u64 ^ 65u64] = 65u32 | 256u32 | 2u32 << 10u32
+    units[1u64 ^ 65u64 ^ 2u64] = 0x8000_0000u32
+    let map: Vec<u8> = [0u8, 4u8, 0u8, 0u8]
+    for u in units { for s in [0u32, 8u32, 16u32, 24u32] { map.push((u >> s & 255u32).to_u8()) } }
+    for b in [97u8, 0u8] { map.push(b) }
+    let norm: Vec<u8> = []
+    field(mut norm, 2u8, map.view_of())
+    let model = small()
+    field(mut model, 3u8, norm.view_of())
+    let t = Tokenizer.xlm_roberta(model.view_of())?
+    assert t.encode("Ab") == [7u32]
+    // `A` with an accent is one cluster: its known prefix replaces all of it, as `tokenizers` does.
+    assert t.encode("A\u{301}b") == [7u32]
+}
+
+test "damaged and unsupported models are refused" {
+    let good = small()
+    for cut in 1u64..good.len() { let _ = try Tokenizer.xlm_roberta(good[0u64..cut]) }
+    assert (try Tokenizer.xlm_roberta([])).is_err()
+    assert (try Tokenizer.xlm_roberta([0xffu8, 0xffu8, 0xffu8])).is_err()
+    let bpe = small()
+    field(mut bpe, 2u8, [0x18u8, 2u8])
+    assert (try Tokenizer.xlm_roberta(bpe.view_of())) is .Err(.Unsupported { .. })
+    let bad_map = small()
+    field(mut bad_map, 3u8, [0x12u8, 5u8, 255u8, 255u8, 0u8, 0u8, 1u8])
+    assert (try Tokenizer.xlm_roberta(bad_map.view_of())).is_err()
+}
