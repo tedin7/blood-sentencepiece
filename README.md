@@ -1,5 +1,7 @@
 # blood-sentencepiece
 
+[![BloodPkg](https://bloodpkg.org/badge/tedin7/blood-sentencepiece.svg)](https://bloodpkg.org/pkg/tedin7/blood-sentencepiece/)
+
 A SentencePiece **Unigram** tokenizer in pure [Blood](https://github.com/anomalyco/blood) for the XLM-RoBERTa family: XLM-R, multilingual E5, BGE-M3. It reads `sentencepiece.bpe.model` and gives the token ids that Hugging Face `tokenizers` gives.
 
 No `unsafe`, no FFI, `caps: []`. The only dependency is Blood's own `proto`. Needs Blood 0.0.22.
