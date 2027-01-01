@@ -18,6 +18,15 @@
   <a href="https://bloodpkg.org/pkg/tedin7/sillaba/"><img src="https://bloodpkg.org/badge/tedin7/sillaba.svg" alt="BloodPkg"></a>
 </p>
 
+<p align="center">
+  <a href="https://tedin7.github.io/sillaba/">
+    <picture>
+      <source srcset="site/demo.webp" type="image/webp">
+      <img src="site/headline.png" width="800" alt="sillaba live demo preview">
+    </picture>
+  </a>
+</p>
+
 A SentencePiece **Unigram** tokenizer in pure [Blood](https://github.com/anomalyco/blood) for the XLM-RoBERTa family: XLM-R, multilingual E5, BGE-M3. It reads `sentencepiece.bpe.model` and gives the token ids that Hugging Face `tokenizers` gives.
 
 No `unsafe`, no FFI, `caps: []`. The only dependency is Blood's own `proto`. Verified on Blood `0.0.28` (compatible from `0.0.22`).
