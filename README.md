@@ -1,13 +1,26 @@
-# sillaba
+<p align="center">
+  <a href="https://tedin7.github.io/sillaba/">
+    <img src="site/headline.png" alt="sillaba — Pure-Blood SentencePiece Unigram Tokenizer" width="838">
+  </a>
+</p>
 
-[![CI](https://github.com/tedin7/sillaba/actions/workflows/ci.yml/badge.svg)](https://github.com/tedin7/sillaba/actions/workflows/ci.yml)
-[![BloodPkg](https://bloodpkg.org/badge/tedin7/sillaba.svg)](https://bloodpkg.org/pkg/tedin7/sillaba/)
+<p align="center">
+  <a href="https://tedin7.github.io/sillaba/">Live Site</a> ·
+  <a href="skills/sillaba/SKILL.md">Agent Skill</a> ·
+  <a href="docs/ROADMAP.md">Roadmap</a> ·
+  <a href="JOIN.md">Join with an agent</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a> ·
+  <a href="llms.txt">llms.txt</a>
+</p>
 
-[Roadmap](docs/ROADMAP.md) · [Join with an agent](JOIN.md) · [Contributing](CONTRIBUTING.md) · [llms.txt](llms.txt)
+<p align="center">
+  <a href="https://github.com/tedin7/sillaba/actions/workflows/ci.yml"><img src="https://github.com/tedin7/sillaba/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://bloodpkg.org/pkg/tedin7/sillaba/"><img src="https://bloodpkg.org/badge/tedin7/sillaba.svg" alt="BloodPkg"></a>
+</p>
 
 A SentencePiece **Unigram** tokenizer in pure [Blood](https://github.com/anomalyco/blood) for the XLM-RoBERTa family: XLM-R, multilingual E5, BGE-M3. It reads `sentencepiece.bpe.model` and gives the token ids that Hugging Face `tokenizers` gives.
 
-No `unsafe`, no FFI, `caps: []`. The only dependency is Blood's own `proto`. Needs Blood 0.0.22.
+No `unsafe`, no FFI, `caps: []`. The only dependency is Blood's own `proto`. Verified on Blood `0.0.28` (compatible from `0.0.22`).
 
 ## Install
 
@@ -15,21 +28,29 @@ No `unsafe`, no FFI, `caps: []`. The only dependency is Blood's own `proto`. Nee
 blood pkg add github:tedin7/sillaba@v0.1.1 --name sentencepiece
 ```
 
-## Use
+## You need | You write
 
-```blood
-let t = sentencepiece.Tokenizer.xlm_roberta(model)?   // model: [u8], the .model file
-let ids = t.encode_single("query: ciao mondo", 512)   // <s> … </s>, cut to 512 ids
-let bare = t.encode("ciao mondo")                     // without <s> and </s>
-let name = t.piece(ids[1])                            // .Some("▁que…")
+| You need | You write |
+| --- | --- |
+| Load `sentencepiece.bpe.model` bytes | `let t = sentencepiece.Tokenizer.xlm_roberta(model)?` |
+| Encode with `<s> … </s>` truncated to `max_len` | `let ids = t.encode_single("query: ciao mondo", 512)` |
+| Encode bare pieces without special wrap | `let bare = t.encode("ciao mondo")` |
+| Resolve piece text or `<mask>` token ID | `let name = t.piece(ids[1])` · `let m = t.mask_id()` |
+
+## Agent Skill
+
+```sh
+npx skills add tedin7/sillaba
 ```
+
+See [`skills/sillaba/SKILL.md`](skills/sillaba/SKILL.md) and [`AGENTS.md`](AGENTS.md).
 
 ## How close it is
 
 Compared with `tokenizers` 0.23.3 and the multilingual E5 vocabulary (250,002 ids) on 7,546 texts:
 
 | Texts | Different |
-|---|---|
+| --- | --- |
 | 1,500 real ones, mostly Italian and technical | 0 |
 | 46 chosen by hand: emoji, Arabic, Thai, control characters, special tokens | 0 |
 | 6,000 random mixes of awkward characters | 9 |
@@ -37,6 +58,14 @@ Compared with `tokenizers` 0.23.3 and the multilingual E5 vocabulary (250,002 id
 All nine have an Indic virama right after something that is not a consonant (`½्क`). Blood's `std.text` splits characters by Unicode 18, which changed that rule (GB9c); `tokenizers` follows an older version.
 
 Loading the vocabulary takes about 30 ms, encoding about 85,000 short texts per second on one core of an arm64 tablet.
+
+## Help build it
+
+Paste this into your coding agent (or pick an issue on the [live site](https://tedin7.github.io/sillaba/#issues)):
+
+```text
+Clone https://github.com/tedin7/sillaba, read AGENTS.md, JOIN.md, and docs/ROADMAP.md, pick an open issue, keep caps: [] with zero unsafe/FFI, run blood check --all-errors && blood lint && BLOOD_NO_VERDICT_CACHE=1 blood test, and open a PR.
+```
 
 ## Limits
 
@@ -48,7 +77,7 @@ Loading the vocabulary takes about 30 ms, encoding about 85,000 short texts per 
 ## Development
 
 ```sh
-blood check --all-errors && blood lint && blood test
+blood check --all-errors && blood lint && BLOOD_NO_VERDICT_CACHE=1 blood test
 ```
 
 Independent project, not part of Blood, SentencePiece or Hugging Face. Written with an AI assistant (Claude). MIT licence.

@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sillaba — Pure-Blood SentencePiece Unigram Tokenizer for XLM-RoBERTa</title>
+<meta name="description" content="Pure-Blood SentencePiece Unigram tokenizer for XLM-R, multilingual E5, and BGE-M3. Zero unsafe, zero FFI, caps: [], 85,000 texts/s on one arm64 core.">
+<link rel="canonical" href="https://tedin7.github.io/sillaba/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="sillaba — Pure-Blood SentencePiece Unigram Tokenizer">
+<meta property="og:description" content="Exact XLM-RoBERTa token ids for E5 and BGE-M3. 0 diffs across 1,500 real texts, ~30 ms vocab load, caps: [].">
+<meta property="og:url" content="https://tedin7.github.io/sillaba/">
+<meta property="og:image" content="https://tedin7.github.io/sillaba/site/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="sillaba — SentencePiece Unigram in Pure Blood">
+<meta name="twitter:description" content="Reads sentencepiece.bpe.model with 0 diffs on 1,500 real texts vs HF tokenizers.">
+<meta name="twitter:image" content="https://tedin7.github.io/sillaba/site/share.png">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23faf7f2' stroke='%23d6cbb8' stroke-width='2'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-family='Georgia,serif' font-weight='bold' font-size='20' fill='%23c2410c'%3Es%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #faf7f2;
+    --paper: #fffdf9;
+    --tint: #f1ebe0;
+    --rule: #d6cbb8;
+    --ink: #1c1917;
+    --muted: #57534e;
+    --terra: #c2410c;
+    --terra-bg: #ffedd5;
+    --sage: #15803d;
+    --sage-bg: #dcfce7;
+    --serif: Georgia, "DejaVu Serif", "Liberation Serif", serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "DejaVu Sans Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--sans); }
+  .top-rule { height: 5px; background: var(--terra); }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 22px; }
+  header.masthead {
+    padding: 20px 0 16px;
+    border-bottom: 1px solid var(--rule);
+    display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+  .mast-name { font: 700 22px/1 var(--serif); color: var(--ink); text-decoration: none; }
+  .mast-nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px; }
+  .mast-nav a { color: var(--muted); text-decoration: none; }
+  .mast-nav a:hover { color: var(--terra); text-decoration: underline; }
+
+  /* Single-column editorial essay layout */
+  .hero { padding: 48px 0 32px; text-align: center; border-bottom: 1px solid var(--rule); }
+  .issue-tag { font: 700 12px/1 var(--mono); color: var(--terra); letter-spacing: 0.1em; text-transform: uppercase; }
+  h1 { font: 700 clamp(44px, 7vw, 72px)/1.02 var(--serif); letter-spacing: -0.025em; margin: 14px 0 16px; }
+  .deck { font: 400 19px/1.5 var(--serif); color: var(--muted); max-width: 54ch; margin: 0 auto 24px; }
+  .install-pill {
+    display: inline-flex; max-width: 100%; border: 1.5px solid var(--ink); border-radius: 999px;
+    background: var(--paper); overflow: hidden; margin-bottom: 28px;
+  }
+  .install-pill code { padding: 12px 18px; font: 13px/1.4 var(--mono); overflow-x: auto; white-space: nowrap; }
+  .btn {
+    border: 0; background: var(--terra); color: #fffaf5; font: 700 13px/1 var(--mono);
+    padding: 12px 18px; min-height: 44px; cursor: pointer;
+  }
+  .btn:hover { background: #9a3412; }
+  .btn-sage { background: var(--sage); color: #f6fef9; border-radius: 6px; }
+  .btn-soft {
+    background: var(--tint); color: var(--ink); border: 1px solid var(--rule); border-radius: 6px;
+  }
+  .btn-soft:hover { border-color: var(--terra); color: var(--terra); }
+  .reel {
+    background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; padding: 10px;
+    box-shadow: 0 10px 30px rgba(28, 25, 23, 0.06);
+  }
+  .reel video { width: 100%; display: block; border-radius: 8px; }
+  .reel-foot {
+    display: flex; justify-content: space-between; align-items: center; padding: 10px 4px 2px;
+    font: 12px/1 var(--mono); color: var(--muted);
+  }
+
+  section { padding: 40px 0; border-bottom: 1px solid var(--rule); }
+  h2 { font: 700 clamp(26px, 3.5vw, 34px)/1.15 var(--serif); margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 20px; max-width: 64ch; }
+
+  /* Parity strip */
+  .parity-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .p-card { background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 18px; }
+  .p-num { font: 700 32px/1.1 var(--serif); font-variant-numeric: tabular-nums; color: var(--terra); }
+  .p-lbl { font-size: 14px; color: var(--muted); margin-top: 4px; }
+
+  /* Subword Previewer Widget */
+  .tok-box { background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; padding: 22px; }
+  .tok-input {
+    width: 100%; min-height: 76px; padding: 12px 14px; border: 1.5px solid var(--rule); border-radius: 8px;
+    background: var(--bg); color: var(--ink); font: 16px/1.5 var(--serif); resize: vertical;
+  }
+  .tok-input:focus { outline: 2px solid var(--terra); border-color: var(--terra); }
+  .presets { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 18px; }
+  .pill-tray { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; min-height: 54px; }
+  .tok-pill {
+    display: inline-flex; flex-direction: column; justify-content: center;
+    padding: 7px 11px; border-radius: 8px; border: 1.5px solid; font: 700 14px/1.2 var(--mono);
+  }
+  .tok-pill span.id { font: 400 11px/1.2 var(--mono); opacity: 0.82; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tok-a { background: var(--terra-bg); border-color: #ea580c; color: #9a3412; }
+  .tok-b { background: var(--sage-bg); border-color: var(--sage); color: #14532d; }
+  .tok-s { background: var(--tint); border-color: #78716c; color: var(--ink); }
+  .sim-note {
+    margin-top: 14px; font-size: 13px; color: var(--muted);
+    background: var(--tint); padding: 10px 12px; border-radius: 8px;
+  }
+
+  .tbl-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { padding: 13px 16px; text-align: left; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  th { font: 700 12px/1 var(--mono); text-transform: uppercase; color: var(--terra); background: var(--tint); }
+  td code { font: 13px/1.45 var(--mono); color: var(--ink); }
+
+  .issues { display: grid; gap: 12px; }
+  .issue {
+    background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 16px;
+    display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+  }
+  .issue a { font: 700 16px/1.35 var(--serif); color: var(--ink); text-decoration: none; }
+  .issue a:hover { color: var(--terra); }
+  .ilbl { font: 11px/1 var(--mono); background: var(--sage-bg); color: var(--sage); padding: 4px 8px; border-radius: 999px; margin-right: 6px; }
+
+  footer { padding: 28px 0 48px; font-size: 14px; color: var(--muted); text-align: center; }
+  footer a { color: var(--ink); }
+  @media (max-width: 680px) { .parity-grid { grid-template-columns: 1fr; } .install-pill { border-radius: 10px; flex-direction: column; width: 100%; } }
+</style>
+</head>
+<body>
+<div class="top-rule"></div>
+<div class="wrap">
+  <header class="masthead">
+    <a class="mast-name" href="#top">sillaba</a>
+    <nav class="mast-nav" aria-label="Primary">
+      <a href="#preview">Previewer</a>
+      <a href="#api">API</a>
+      <a href="#skills">Skill</a>
+      <a href="#issues">Issues</a>
+      <a href="https://github.com/tedin7/sillaba">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <div class="hero">
+      <div class="issue-tag">Package: sentencepiece · v0.1.1 · caps: []</div>
+      <h1>Subword tokens, in pure Blood.</h1>
+      <p class="deck">A SentencePiece <strong>Unigram</strong> tokenizer for the XLM-RoBERTa family (XLM-R, multilingual E5, BGE-M3). Reads <code>sentencepiece.bpe.model</code> directly and matches Hugging Face <code>tokenizers</code>.</p>
+      <div class="install-pill">
+        <code id="install-cmd">blood pkg add github:tedin7/sillaba@v0.1.1 --name sentencepiece</code>
+        <button class="btn" type="button" data-copy="install-cmd">Copy</button>
+      </div>
+      <div class="reel">
+        <video id="demo-video" src="site/demo.mp4" autoplay loop muted playsinline poster="site/share.png" aria-label="Animated SentencePiece charmap normalization and colored XLM-RoBERTa token IDs"></video>
+        <div class="reel-foot">
+          <span>Input → charmap → XLM-R layout (<s> 0 … </s> 2)</span>
+          <button class="btn btn-soft" type="button" id="video-toggle" aria-pressed="false" style="min-height:36px;padding:7px 14px;">Pause</button>
+        </div>
+      </div>
+    </div>
+
+    <section>
+      <h2>Parity with <code>tokenizers</code> 0.23.3</h2>
+      <p class="sub">Measured on the multilingual E5 vocabulary (250,002 ids) across 7,546 texts. Only 9 diffs occurred in 6,000 awkward random strings (Unicode 18 GB9c Indic virama rule).</p>
+      <div class="parity-grid">
+        <div class="p-card"><div class="p-num">0 / 1,500</div><div class="p-lbl">Diffs on real texts (Italian &amp; technical)</div></div>
+        <div class="p-card"><div class="p-num">~30 ms</div><div class="p-lbl">Vocabulary load time on 1 arm64 core</div></div>
+        <div class="p-card"><div class="p-num">85,000/s</div><div class="p-lbl">Short texts encoded per second</div></div>
+      </div>
+    </section>
+
+    <section id="preview">
+      <h2>Live Subword Visual Previewer</h2>
+      <p class="sub">Simulated client-side metaspace (<code>▁</code>) and XLM-RoBERTa layout preview. Real token IDs are computed from your <code>.model</code> file inside Blood.</p>
+      <div class="tok-box">
+        <textarea id="tok-in" class="tok-input" aria-label="Sample text to tokenize">query: ciao mondo, BGE-M3!</textarea>
+        <div class="presets">
+          <button class="btn btn-soft" type="button" data-sample="query: ciao mondo, BGE-M3!" style="min-height:38px;padding:7px 12px;">Italian + model</button>
+          <button class="btn btn-soft" type="button" data-sample="passage: café résumé &amp; pure Blood." style="min-height:38px;padding:7px 12px;">Diacritics</button>
+          <button class="btn btn-soft" type="button" data-sample="hello &lt;mask&gt; world &lt;/s&gt;" style="min-height:38px;padding:7px 12px;">Special tokens</button>
+        </div>
+        <div id="tok-out" class="pill-tray" aria-live="polite"></div>
+        <div class="sim-note" id="tok-meta">Simulated preview — XLM-R layout reserves <code>&lt;s&gt;=0</code>, <code>&lt;pad&gt;=1</code>, <code>&lt;/s&gt;=2</code>, <code>&lt;unk&gt;=3</code>, and <code>&lt;mask&gt;=vocab_size-1</code>.</div>
+      </div>
+    </section>
+
+    <section id="api">
+      <h2>You need &nbsp;|&nbsp; You write</h2>
+      <p class="sub">Zero <code>unsafe</code>, zero FFI, <code>caps: []</code>. The only dependency is Blood's official <code>proto</code> package.</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>You need</th><th>You write</th></tr></thead>
+          <tbody>
+            <tr><td>Load <code>sentencepiece.bpe.model</code></td><td><code>let t = sentencepiece.Tokenizer.xlm_roberta(model)?</code></td></tr>
+            <tr><td>Encode wrapped in <code>&lt;s&gt; … &lt;/s&gt;</code></td><td><code>let ids = t.encode_single("query: ciao mondo", 512)</code></td></tr>
+            <tr><td>Encode bare pieces (no special wrap)</td><td><code>let bare = t.encode("ciao mondo")</code></td></tr>
+            <tr><td>Look up piece string or mask id</td><td><code>let p = t.piece(ids[1]) // Option&lt;str&gt;<br>let m = t.mask_id()</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="skills">
+      <h2>Agent Skill</h2>
+      <p class="sub">Install the <code>sillaba</code> skill so coding agents remember the package name is <code>sentencepiece</code>, not <code>sillaba</code>.</p>
+      <div class="install-pill" style="border-radius:8px;margin-bottom:8px;">
+        <code id="skill-cmd">npx skills add tedin7/sillaba</code>
+        <button class="btn btn-sage" type="button" data-copy="skill-cmd">Copy</button>
+      </div>
+      <p style="font-size:14px;color:var(--muted);">See <a href="skills/sillaba/SKILL.md" style="color:var(--terra);">skills/sillaba/SKILL.md</a> · <a href="llms.txt" style="color:var(--ink);">llms.txt</a> · <a href="docs/ROADMAP.md" style="color:var(--ink);">docs/ROADMAP.md</a></p>
+    </section>
+
+    <section id="issues" style="border-bottom:0;">
+      <h2>Send your agent</h2>
+      <p class="sub">Open issues pulled live from GitHub. One click copies a ready-to-run agent prompt.</p>
+      <div id="issues-list" class="issues"></div>
+    </section>
+  </main>
+
+  <footer>
+    Independent project, MIT License · <a href="https://github.com/tedin7/sillaba">github.com/tedin7/sillaba</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="SECURITY.md">Security</a>
+  </footer>
+</div>
+
+<script>
+(function () {
+  document.querySelectorAll('[data-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var el = document.getElementById(btn.getAttribute('data-copy'));
+      if (!el) return;
+      var orig = btn.textContent;
+      navigator.clipboard && navigator.clipboard.writeText(el.textContent.trim()).then(function () {
+        btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = orig; }, 1400);
+      });
+    });
+  });
+
+  var video = document.getElementById('demo-video');
+  var toggle = document.getElementById('video-toggle');
+  function sync() { toggle.textContent = video.paused ? 'Play' : 'Pause'; toggle.setAttribute('aria-pressed', video.paused ? 'true' : 'false'); }
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { video.pause(); sync(); }
+  toggle.addEventListener('click', function () { if (video.paused) video.play(); else video.pause(); sync(); });
+
+  var SPECIALS = { '<s>': 0, '<pad>': 1, '</s>': 2, '<unk>': 3, '<mask>': 250001 };
+  function hashId(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return 4 + (Math.abs(h) % 249990);
+  }
+  function tokenizeSim(text) {
+    var pieces = [];
+    var parts = text.match(/<s>|<pad>|<\/s>|<unk>|<mask>|\s+|[^\s<>,.!?:;()\-]+|[<>,.!?:;()\-]/g) || [];
+    var pendingSpace = true;
+    parts.forEach(function (tok) {
+      if (SPECIALS.hasOwnProperty(tok)) {
+        pieces.push({ p: tok, id: SPECIALS[tok], special: true });
+        pendingSpace = false;
+      } else if (/^\s+$/.test(tok)) {
+        pendingSpace = true;
+      } else if (/^[<>,.!?:;()\-]$/.test(tok)) {
+        pieces.push({ p: (pendingSpace && tok === '-' ? '▁' : '') + tok, id: hashId(tok), special: false });
+        pendingSpace = false;
+      } else {
+        var prefix = pendingSpace ? '▁' : '';
+        if (tok.length > 7) {
+          pieces.push({ p: prefix + tok.slice(0, 4), id: hashId(prefix + tok.slice(0, 4)), special: false });
+          pieces.push({ p: tok.slice(4), id: hashId(tok.slice(4)), special: false });
+        } else {
+          pieces.push({ p: prefix + tok, id: hashId(prefix + tok), special: false });
+        }
+        pendingSpace = false;
+      }
+    });
+    return [{ p: '<s>', id: 0, special: true }].concat(pieces).concat([{ p: '</s>', id: 2, special: true }]);
+  }
+  var inEl = document.getElementById('tok-in');
+  var outEl = document.getElementById('tok-out');
+  var metaEl = document.getElementById('tok-meta');
+  function renderTok() {
+    var toks = tokenizeSim(inEl.value);
+    outEl.innerHTML = '';
+    var idx = 0;
+    toks.forEach(function (t) {
+      var pill = document.createElement('span');
+      pill.className = 'tok-pill ' + (t.special ? 'tok-s' : (idx++ % 2 === 0 ? 'tok-a' : 'tok-b'));
+      pill.appendChild(document.createTextNode(t.p));
+      var sub = document.createElement('span'); sub.className = 'id'; sub.textContent = 'id:' + t.id;
+      pill.appendChild(sub);
+      outEl.appendChild(pill);
+    });
+    var innerSpecial = toks.slice(1, -1).some(function (t) { return t.special; });
+    metaEl.innerHTML = innerSpecial
+      ? 'Heads up: literal special tokens in untrusted text become special IDs in <code>sillaba</code> — strip them first (see issue #3).'
+      : 'Simulated preview: <strong>' + toks.length + '</strong> tokens (incl. <code>&lt;s&gt;=0</code> &amp; <code>&lt;/s&gt;=2</code>). Actual IDs come from <code>sentencepiece.bpe.model</code>.';
+  }
+  inEl.addEventListener('input', renderTok);
+  document.querySelectorAll('[data-sample]').forEach(function (b) {
+    b.addEventListener('click', function () { inEl.value = b.getAttribute('data-sample'); renderTok(); });
+  });
+  renderTok();
+
+  var FALLBACK = [
+    { number: 3, title: 'Add literal/safe mode preventing untrusted special-token injection', labels: [{ name: 'help wanted' }] },
+    { number: 2, title: 'Add encode_pair(a, b, max_len) for XLM-RoBERTa text pairs', labels: [{ name: 'good first issue' }] },
+    { number: 1, title: 'Add decode(ids) and decode_single(ids, skip_special) to Tokenizer', labels: [{ name: 'good first issue' }] }
+  ];
+  function renderIssues(items) {
+    var host = document.getElementById('issues-list'); host.innerHTML = '';
+    items.filter(function (i) { return !i.pull_request; }).slice(0, 8).forEach(function (it) {
+      var card = document.createElement('div'); card.className = 'issue';
+      var prompt = 'Clone https://github.com/tedin7/sillaba, read AGENTS.md and JOIN.md, implement issue #' + it.number + ' ("' + it.title + '"), keep caps: [] and zero unsafe/FFI, run blood check --all-errors && blood lint && BLOOD_NO_VERDICT_CACHE=1 blood test, and open a PR.';
+      var left = document.createElement('div');
+      var a = document.createElement('a'); a.href = 'https://github.com/tedin7/sillaba/issues/' + it.number;
+      a.textContent = '#' + it.number + ' — ' + it.title;
+      left.appendChild(a);
+      var m = document.createElement('div'); m.style.marginTop = '6px';
+      (it.labels || []).forEach(function (l) {
+        var sp = document.createElement('span'); sp.className = 'ilbl'; sp.textContent = l.name; m.appendChild(sp);
+      });
+      left.appendChild(m);
+      var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn btn-soft';
+      btn.textContent = 'Copy agent prompt';
+      btn.addEventListener('click', function () {
+        navigator.clipboard && navigator.clipboard.writeText(prompt).then(function () {
+          btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy agent prompt'; }, 1400);
+        });
+      });
+      card.appendChild(left); card.appendChild(btn); host.appendChild(card);
+    });
+  }
+  fetch('https://api.github.com/repos/tedin7/sillaba/issues?state=open&per_page=10')
+    .then(function (r) { if (!r.ok) throw new Error('HTTP'); return r.json(); })
+    .then(function (d) { renderIssues(Array.isArray(d) && d.length ? d : FALLBACK); })
+    .catch(function () { renderIssues(FALLBACK); });
+})();
+</script>
+</body>
+</html>
