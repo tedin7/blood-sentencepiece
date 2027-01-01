@@ -55,7 +55,7 @@
     display: inline-flex; max-width: 100%; border: 1.5px solid var(--ink); border-radius: 999px;
     background: var(--paper); overflow: hidden; margin-bottom: 28px;
   }
-  .install-pill code { padding: 12px 18px; font: 13px/1.4 var(--mono); overflow-x: auto; white-space: nowrap; }
+  .install-pill code { padding: 12px 18px; font: 13px/1.4 var(--mono); overflow-x: auto; white-space: nowrap; min-width: 0; }
   .btn {
     border: 0; background: var(--terra); color: #fffaf5; font: 700 13px/1 var(--mono);
     padding: 12px 18px; min-height: 44px; cursor: pointer;
@@ -72,7 +72,7 @@
   }
   .reel video { width: 100%; display: block; border-radius: 8px; }
   .reel-foot {
-    display: flex; justify-content: space-between; align-items: center; padding: 10px 4px 2px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 4px 2px;
     font: 12px/1 var(--mono); color: var(--muted);
   }
 
@@ -120,13 +120,43 @@
     background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 16px;
     display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
   }
+  .issue > * { min-width: 0; }
   .issue a { font: 700 16px/1.35 var(--serif); color: var(--ink); text-decoration: none; }
   .issue a:hover { color: var(--terra); }
   .ilbl { font: 11px/1 var(--mono); background: var(--sage-bg); color: var(--sage); padding: 4px 8px; border-radius: 999px; margin-right: 6px; }
 
   footer { padding: 28px 0 48px; font-size: 14px; color: var(--muted); text-align: center; }
   footer a { color: var(--ink); }
-  @media (max-width: 680px) { .parity-grid { grid-template-columns: 1fr; } .install-pill { border-radius: 10px; flex-direction: column; width: 100%; } }
+  @media (max-width: 680px) {
+    .parity-grid { grid-template-columns: minmax(0, 1fr); }
+    .install-pill { border-radius: 10px; flex-direction: column; width: 100%; }
+    .install-pill code { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+  }
+  @media (max-width: 640px) {
+    .tbl-wrap { overflow-x: visible; border: 0; background: transparent; }
+    table, table thead, table tbody, table tr, table td { display: block; width: 100%; }
+    table thead { display: none; }
+    table tbody { display: grid; gap: 10px; }
+    table tr {
+      background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden;
+    }
+    table td {
+      padding: 10px 12px; font-size: 13px; border-bottom: 1px solid var(--rule);
+      overflow-wrap: anywhere; word-break: break-word;
+    }
+    table td:last-child { border-bottom: 0; }
+    table td::before {
+      content: attr(data-label);
+      display: block;
+      font: 700 11px/1.2 var(--mono);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--terra);
+      margin-bottom: 4px;
+    }
+    table td code { font-size: 12.5px; overflow-wrap: anywhere; word-break: break-word; white-space: pre-wrap; }
+    .reel-foot span { overflow-wrap: anywhere; }
+  }
 </style>
 </head>
 <body>
@@ -193,10 +223,10 @@
         <table>
           <thead><tr><th>You need</th><th>You write</th></tr></thead>
           <tbody>
-            <tr><td>Load <code>sentencepiece.bpe.model</code></td><td><code>let t = sentencepiece.Tokenizer.xlm_roberta(model)?</code></td></tr>
-            <tr><td>Encode wrapped in <code>&lt;s&gt; … &lt;/s&gt;</code></td><td><code>let ids = t.encode_single("query: ciao mondo", 512)</code></td></tr>
-            <tr><td>Encode bare pieces (no special wrap)</td><td><code>let bare = t.encode("ciao mondo")</code></td></tr>
-            <tr><td>Look up piece string or mask id</td><td><code>let p = t.piece(ids[1]) // Option&lt;str&gt;<br>let m = t.mask_id()</code></td></tr>
+            <tr><td data-label="You need">Load <code>sentencepiece.bpe.model</code></td><td data-label="You write"><code>let t = sentencepiece.Tokenizer.xlm_roberta(model)?</code></td></tr>
+            <tr><td data-label="You need">Encode wrapped in <code>&lt;s&gt; … &lt;/s&gt;</code></td><td data-label="You write"><code>let ids = t.encode_single("query: ciao mondo", 512)</code></td></tr>
+            <tr><td data-label="You need">Encode bare pieces (no special wrap)</td><td data-label="You write"><code>let bare = t.encode("ciao mondo")</code></td></tr>
+            <tr><td data-label="You need">Look up piece string or mask id</td><td data-label="You write"><code>let p = t.piece(ids[1]) // Option&lt;str&gt;<br>let m = t.mask_id()</code></td></tr>
           </tbody>
         </table>
       </div>
