@@ -1,13 +1,13 @@
-# Join `tedin7/blood-sentencepiece`
+# Join `tedin7/sillaba`
 
-Welcome — `blood-sentencepiece` (package `sentencepiece`) is a pure-Blood (`caps: []`) SentencePiece Unigram tokenizer for XLM-RoBERTa, multilingual E5, and BGE-M3 models.
+Welcome — `sillaba` (package `sentencepiece`) is a pure-Blood (`caps: []`) SentencePiece Unigram tokenizer for XLM-RoBERTa, multilingual E5, and BGE-M3 models.
 
 ## 1-Line Coding-Agent Prompt
 
 Copy and paste this into Claude Code, Codex, Antigravity, OpenCode, or another coding agent:
 
 ```text
-Clone https://github.com/tedin7/blood-sentencepiece, read JOIN.md, docs/ROADMAP.md, and llms.txt, pick an open `good first issue` or `help wanted` issue (or ask me which one), preserve `caps: []` and zero `unsafe`/FFI, verify with `blood check --all-errors && blood lint && BLOOD_NO_VERDICT_CACHE=1 blood test`, and prepare a PR.
+Clone https://github.com/tedin7/sillaba, read JOIN.md, docs/ROADMAP.md, and llms.txt, pick an open `good first issue` or `help wanted` issue (or ask me which one), preserve `caps: []` and zero `unsafe`/FFI, verify with `blood check --all-errors && blood lint && BLOOD_NO_VERDICT_CACHE=1 blood test`, and prepare a PR.
 ```
 
 ## Local Setup (Blood 0.0.28)
@@ -25,8 +25,8 @@ Use `blood guide` for syntax/ownership rules and `blood guide std` for standard 
 ## Verify Before Opening a PR
 
 ```sh
-git clone https://github.com/tedin7/blood-sentencepiece
-cd blood-sentencepiece
+git clone https://github.com/tedin7/sillaba
+cd sillaba
 blood check --all-errors
 blood lint
 BLOOD_NO_VERDICT_CACHE=1 blood test

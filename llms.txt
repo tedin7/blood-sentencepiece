@@ -1,10 +1,10 @@
-# blood-sentencepiece
+# sillaba
 
 > Pure-Blood (`caps: []`) SentencePiece Unigram tokenizer for XLM-RoBERTa, multilingual E5, and BGE-M3.
 
 ## Package
 
-- Repo: https://github.com/tedin7/blood-sentencepiece
+- Repo: https://github.com/tedin7/sillaba
 - Package name: `sentencepiece` (`v0.1.1`)
 - Capabilities: `caps: []` (zero I/O, zero `unsafe`, zero FFI)
 - Dependencies: `proto` (official Blood package)
@@ -14,7 +14,7 @@
 ## Install
 
 ```sh
-blood pkg add github:tedin7/blood-sentencepiece@v0.1.1 --name sentencepiece
+blood pkg add github:tedin7/sillaba@v0.1.1 --name sentencepiece
 ```
 
 ## Key API (`src/tokenizer.blood`)

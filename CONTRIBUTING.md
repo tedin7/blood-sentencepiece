@@ -1,6 +1,6 @@
-# Contributing to `blood-sentencepiece`
+# Contributing to `sillaba`
 
-Thank you for contributing! `blood-sentencepiece` (`sentencepiece`) is an independent MIT-licensed pure-Blood library.
+Thank you for contributing! `sillaba` (`sentencepiece`) is an independent MIT-licensed pure-Blood library.
 
 ## Prerequisites
 

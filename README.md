@@ -1,7 +1,7 @@
-# blood-sentencepiece
+# sillaba
 
-[![CI](https://github.com/tedin7/blood-sentencepiece/actions/workflows/ci.yml/badge.svg)](https://github.com/tedin7/blood-sentencepiece/actions/workflows/ci.yml)
-[![BloodPkg](https://bloodpkg.org/badge/tedin7/blood-sentencepiece.svg)](https://bloodpkg.org/pkg/tedin7/blood-sentencepiece/)
+[![CI](https://github.com/tedin7/sillaba/actions/workflows/ci.yml/badge.svg)](https://github.com/tedin7/sillaba/actions/workflows/ci.yml)
+[![BloodPkg](https://bloodpkg.org/badge/tedin7/sillaba.svg)](https://bloodpkg.org/pkg/tedin7/sillaba/)
 
 [Roadmap](docs/ROADMAP.md) · [Join with an agent](JOIN.md) · [Contributing](CONTRIBUTING.md) · [llms.txt](llms.txt)
 
@@ -12,7 +12,7 @@ No `unsafe`, no FFI, `caps: []`. The only dependency is Blood's own `proto`. Nee
 ## Install
 
 ```sh
-blood pkg add github:tedin7/blood-sentencepiece@v0.1.1 --name sentencepiece
+blood pkg add github:tedin7/sillaba@v0.1.1 --name sentencepiece
 ```
 
 ## Use

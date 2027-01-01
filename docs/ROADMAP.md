@@ -1,8 +1,8 @@
-# Roadmap — `blood-sentencepiece`
+# Roadmap — `sillaba`
 
 ## What it does today (`v0.1.1`)
 
-`blood-sentencepiece` (package `sentencepiece`) is a pure-Blood (`caps: []`), zero-`unsafe`, zero-FFI SentencePiece **Unigram** tokenizer depending only on Blood's official `proto` package:
+`sillaba` (package `sentencepiece`) is a pure-Blood (`caps: []`), zero-`unsafe`, zero-FFI SentencePiece **Unigram** tokenizer depending only on Blood's official `proto` package:
 
 - **Model loading (`src/tokenizer.blood`):** Reads `sentencepiece.bpe.model` bytes (`Tokenizer.xlm_roberta(model)`) and maps ids to the XLM-RoBERTa layout (`BOS = 0`, `PAD = 1`, `EOS = 2`, `UNK = 3`, pieces, `<mask>` last). Rejects unsupported model types (BPE, word, character, user-defined pieces, byte fallback) with `Error.Unsupported`.
 - **Normalization (`src/charmap.blood`):** Applies SentencePiece precompiled charmap normalization.
