@@ -1,0 +1,50 @@
+# blood-sentencepiece
+
+> Pure-Blood (`caps: []`) SentencePiece Unigram tokenizer for XLM-RoBERTa, multilingual E5, and BGE-M3.
+
+## Package
+
+- Repo: https://github.com/tedin7/blood-sentencepiece
+- Package name: `sentencepiece` (`v0.1.1`)
+- Capabilities: `caps: []` (zero I/O, zero `unsafe`, zero FFI)
+- Dependencies: `proto` (official Blood package)
+- License: MIT
+- Toolchain: Blood `0.0.28`
+
+## Install
+
+```sh
+blood pkg add github:tedin7/blood-sentencepiece@v0.1.1 --name sentencepiece
+```
+
+## Key API (`src/tokenizer.blood`)
+
+- Constants: `BOS = 0u32`, `PAD = 1u32`, `EOS = 2u32`, `UNK = 3u32`
+- `Error`: returned on malformed or unsupported `.model` files
+- `Tokenizer.xlm_roberta(model: [u8]) -> Tokenizer fails { Error }`
+- `Tokenizer.vocab_size(t) -> u64`
+- `Tokenizer.mask_id(t) -> u32`
+- `Tokenizer.piece(t, id: u32) -> Option<str>`
+- `Tokenizer.encode(t, text: str) -> Vec<u32>`
+- `Tokenizer.encode_single(t, text: str, max_len: u64) -> Vec<u32>`
+
+## Limits
+
+- Unigram models only (BPE, word, char, user-defined pieces, byte fallback return `Unsupported`).
+- XLM-RoBERTa id layout only; encoding only (no decode, pairs, or offsets yet).
+- Literal special tokens in input text map to special token ids (strip them first for untrusted input).
+
+## Development
+
+```sh
+blood check --all-errors
+blood lint
+BLOOD_NO_VERDICT_CACHE=1 blood test
+```
+
+## Docs
+
+- [JOIN.md](JOIN.md): coding-agent onboarding and contributor workflow
+- [docs/ROADMAP.md](docs/ROADMAP.md): current status and roadmap
+- [CONTRIBUTING.md](CONTRIBUTING.md): contribution guidelines and PR checklist
+- [README.md](README.md): parity table, usage, and limits
