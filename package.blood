@@ -1,6 +1,7 @@
 Package {
     name: "sentencepiece"
     version: "0.1.1"
+    toolchain: "0.0.28"
     caps: []
     deps: [
         Dep { name: "proto", source: .Blood, caps: [] }
